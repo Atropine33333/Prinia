@@ -30,11 +30,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // 刻意提交的 debug keystore：本地和 CI 的 release 都用它签名，
+        // 保证应用内更新可以覆盖安装。不要依赖 ~/.android/debug.keystore，
+        // 因为 CI runner 上那个路径可能是 runner 自动生成的另一把钥匙。
+        create("committedDebug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("committedDebug")
         }
     }
 }
