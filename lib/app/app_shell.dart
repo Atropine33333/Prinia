@@ -5,6 +5,7 @@ import '../../core/sync/device_identity.dart';
 import '../../core/update/update_service.dart';
 import '../../core/sync/sync_manager.dart';
 import '../../core/theme/app_colors.dart';
+import '../features/eye_care/eye_care_page.dart';
 import '../features/ledger/ledger_page.dart';
 import '../features/pomodoro/pomodoro_page.dart';
 import '../features/settings/settings_page.dart';
@@ -12,7 +13,7 @@ import '../features/timetable/timetable_page.dart';
 
 /// 应用主外壳：手机底部导航 / 平板侧边导航。
 ///
-/// 断点 600dp；三个标签共用 [IndexedStack] 保持各页状态。
+/// 断点 600dp；四个标签共用 [IndexedStack] 保持各页状态。
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -44,11 +45,12 @@ class AppShellState extends ConsumerState<AppShell> {
     });
   }
 
-  /// 通知点击等外部入口切换到指定主页面（0=记账本）。
+  /// 通知点击等外部入口切换到指定主页面
+  /// （0=记账本，1=番茄钟，2=课表，3=护眼）。
   void switchTo(int index) => setState(() {
-        _index = index;
-        _showSettings = false;
-      });
+    _index = index;
+    _showSettings = false;
+  });
 
   static const _destinations = [
     _Destination(
@@ -66,7 +68,15 @@ class AppShellState extends ConsumerState<AppShell> {
       selectedIcon: Icons.calendar_month,
       label: '课表',
     ),
+    _Destination(
+      icon: Icons.visibility_outlined,
+      selectedIcon: Icons.visibility,
+      label: '护眼',
+    ),
   ];
+
+  /// 平板侧栏里「设置」排在四个主页面之后。
+  static const _settingsIndex = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +85,7 @@ class AppShellState extends ConsumerState<AppShell> {
       const LedgerPage(),
       const PomodoroPage(),
       const TimetablePage(),
+      const EyeCarePage(),
     ];
 
     return LayoutBuilder(
@@ -110,9 +121,9 @@ class AppShellState extends ConsumerState<AppShell> {
                 backgroundColor: colors.surface,
                 groupAlignment: 1,
                 labelType: NavigationRailLabelType.selected,
-                selectedIndex: _showSettings ? 3 : _index,
+                selectedIndex: _showSettings ? _settingsIndex : _index,
                 onDestinationSelected: (i) => setState(() {
-                  if (i == 3) {
+                  if (i == _settingsIndex) {
                     _showSettings = true;
                   } else {
                     _showSettings = false;
@@ -156,9 +167,9 @@ class SettingsAction extends StatelessWidget {
     return IconButton(
       tooltip: '设置',
       icon: const Icon(Icons.settings_outlined),
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SettingsPage()),
-      ),
+      onPressed: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
     );
   }
 }

@@ -32,8 +32,7 @@ Future<void> _enableHighRefreshRate() async {
   try {
     if (!Platform.isAndroid) return;
     final modes = await FlutterDisplayMode.supported;
-    final best = modes.reduce(
-        (a, b) => a.refreshRate > b.refreshRate ? a : b);
+    final best = modes.reduce((a, b) => a.refreshRate > b.refreshRate ? a : b);
     await FlutterDisplayMode.setPreferredMode(best);
   } catch (_) {
     // 平台不支持时静默忽略
@@ -46,10 +45,15 @@ void _handleNotificationTap(String payload) {
       shellKey.currentState?.switchTo(0);
       final ctx = shellKey.currentContext;
       if (ctx != null) {
-        Navigator.of(ctx, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => const LedgerEditPage()),
-        );
+        Navigator.of(
+          ctx,
+          rootNavigator: true,
+        ).push(MaterialPageRoute(builder: (_) => const LedgerEditPage()));
       }
+      break;
+    case 'eye_care':
+      shellKey.currentState?.switchTo(3);
+      break;
   }
 }
 
@@ -63,6 +67,13 @@ class PriniaApp extends ConsumerWidget {
       title: 'Prinia',
       debugShowCheckedModeBanner: false,
       theme: buildThemeData(colors),
+      // 系统字号可能被拉到 2.0 以上，固定排版会挤爆；这里温和地限制到
+      // 1.3 倍，既尊重一定的无障碍需求，又保证窄屏不溢出。
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: 1.0,
+        maxScaleFactor: 1.3,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: AppShell(key: shellKey),
     );
   }

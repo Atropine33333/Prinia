@@ -52,8 +52,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted) return;
     if (f != null) _first = _parseTod(f);
     if (s2 != null) _second = _parseTod(s2);
-    final pending = await NotificationService.pendingCount();
-    if (mounted) setState(() => _mealReminder = pending >= 2);
+    final mealEnabled = await NotificationService.hasMealReminder();
+    if (mounted) setState(() => _mealReminder = mealEnabled);
   }
 
   static TimeOfDay _parseTod(String s) {
@@ -353,7 +353,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             title: Text('版本',
                 style: TextStyle(color: colors.text, fontSize: 15)),
-            subtitle: Text('2.0.1',
+            subtitle: Text('2.1.4',
                 style: TextStyle(color: colors.textMuted, fontSize: 12)),
           ),
           ListTile(
@@ -775,7 +775,7 @@ class OpenSourceLicensesPage extends StatelessWidget {
       appBar: AppBar(title: const Text('开源许可证')),
       body: const LicensePage(
         applicationName: 'Prinia',
-        applicationVersion: '2.0.1',
+        applicationVersion: '2.1.4',
         applicationLegalese: 'Prinia · 记账、番茄钟与课表的本地效率工具',
       ),
     );

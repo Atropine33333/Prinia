@@ -28,12 +28,12 @@ class SyncTableAdapter {
 
 /// 构建全部可同步表的适配器。
 List<SyncTableAdapter> buildSyncAdapters(AppDatabase db) => [
-      _accounts(db),
-      _focusSessions(db),
-      _courses(db),
-      _customCategories(db),
-      _appMeta(db),
-    ];
+  _accounts(db),
+  _focusSessions(db),
+  _courses(db),
+  _customCategories(db),
+  _appMeta(db),
+];
 
 // ── 工具 ────────────────────────────────────────────────────────
 
@@ -52,17 +52,17 @@ bool _asBool(Json row, String k) => row[k] == true || row[k] == 1;
 
 SyncTableAdapter _accounts(AppDatabase db) {
   Future<List<Json>> changesSince(int since) async {
-    final rows = await (db.select(db.accounts)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1)))
-        .get();
+    final rows = await (db.select(
+      db.accounts,
+    )..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1))).get();
     return rows.map((r) => r.toJson()).toList();
   }
 
   Future<bool> applyLww(Json row) async {
     final uuid = row['uuid'] as String;
-    final existing = await (db.select(db.accounts)
-          ..where((t) => t.uuid.equals(uuid)))
-        .getSingleOrNull();
+    final existing = await (db.select(
+      db.accounts,
+    )..where((t) => t.uuid.equals(uuid))).getSingleOrNull();
     if (existing != null &&
         !lwwWins(existing.updatedAt, existing.deviceId, _ts(row), _dev(row))) {
       return false;
@@ -81,30 +81,34 @@ SyncTableAdapter _accounts(AppDatabase db) {
     );
     existing == null
         ? await db.into(db.accounts).insert(companion)
-        : await (db.update(db.accounts)..where((t) => t.uuid.equals(uuid)))
-            .write(companion);
+        : await (db.update(
+            db.accounts,
+          )..where((t) => t.uuid.equals(uuid))).write(companion);
     return true;
   }
 
   return SyncTableAdapter(
-      name: 'accounts', changesSince: changesSince, applyLww: applyLww);
+    name: 'accounts',
+    changesSince: changesSince,
+    applyLww: applyLww,
+  );
 }
 
 // ── focus_sessions ──────────────────────────────────────────────
 
 SyncTableAdapter _focusSessions(AppDatabase db) {
   Future<List<Json>> changesSince(int since) async {
-    final rows = await (db.select(db.focusSessions)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1)))
-        .get();
+    final rows = await (db.select(
+      db.focusSessions,
+    )..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1))).get();
     return rows.map((r) => r.toJson()).toList();
   }
 
   Future<bool> applyLww(Json row) async {
     final uuid = row['uuid'] as String;
-    final existing = await (db.select(db.focusSessions)
-          ..where((t) => t.uuid.equals(uuid)))
-        .getSingleOrNull();
+    final existing = await (db.select(
+      db.focusSessions,
+    )..where((t) => t.uuid.equals(uuid))).getSingleOrNull();
     if (existing != null &&
         !lwwWins(existing.updatedAt, existing.deviceId, _ts(row), _dev(row))) {
       return false;
@@ -121,30 +125,34 @@ SyncTableAdapter _focusSessions(AppDatabase db) {
     );
     existing == null
         ? await db.into(db.focusSessions).insert(companion)
-        : await (db.update(db.focusSessions)..where((t) => t.uuid.equals(uuid)))
-            .write(companion);
+        : await (db.update(
+            db.focusSessions,
+          )..where((t) => t.uuid.equals(uuid))).write(companion);
     return true;
   }
 
   return SyncTableAdapter(
-      name: 'focus_sessions', changesSince: changesSince, applyLww: applyLww);
+    name: 'focus_sessions',
+    changesSince: changesSince,
+    applyLww: applyLww,
+  );
 }
 
 // ── courses ─────────────────────────────────────────────────────
 
 SyncTableAdapter _courses(AppDatabase db) {
   Future<List<Json>> changesSince(int since) async {
-    final rows = await (db.select(db.courses)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1)))
-        .get();
+    final rows = await (db.select(
+      db.courses,
+    )..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1))).get();
     return rows.map((r) => r.toJson()).toList();
   }
 
   Future<bool> applyLww(Json row) async {
     final uuid = row['uuid'] as String;
-    final existing = await (db.select(db.courses)
-          ..where((t) => t.uuid.equals(uuid)))
-        .getSingleOrNull();
+    final existing = await (db.select(
+      db.courses,
+    )..where((t) => t.uuid.equals(uuid))).getSingleOrNull();
     if (existing != null &&
         !lwwWins(existing.updatedAt, existing.deviceId, _ts(row), _dev(row))) {
       return false;
@@ -168,30 +176,34 @@ SyncTableAdapter _courses(AppDatabase db) {
     );
     existing == null
         ? await db.into(db.courses).insert(companion)
-        : await (db.update(db.courses)..where((t) => t.uuid.equals(uuid)))
-            .write(companion);
+        : await (db.update(
+            db.courses,
+          )..where((t) => t.uuid.equals(uuid))).write(companion);
     return true;
   }
 
   return SyncTableAdapter(
-      name: 'courses', changesSince: changesSince, applyLww: applyLww);
+    name: 'courses',
+    changesSince: changesSince,
+    applyLww: applyLww,
+  );
 }
 
 // ── custom_categories ───────────────────────────────────────────
 
 SyncTableAdapter _customCategories(AppDatabase db) {
   Future<List<Json>> changesSince(int since) async {
-    final rows = await (db.select(db.customCategories)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1)))
-        .get();
+    final rows = await (db.select(
+      db.customCategories,
+    )..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1))).get();
     return rows.map((r) => r.toJson()).toList();
   }
 
   Future<bool> applyLww(Json row) async {
     final uuid = row['uuid'] as String;
-    final existing = await (db.select(db.customCategories)
-          ..where((t) => t.uuid.equals(uuid)))
-        .getSingleOrNull();
+    final existing = await (db.select(
+      db.customCategories,
+    )..where((t) => t.uuid.equals(uuid))).getSingleOrNull();
     if (existing != null &&
         !lwwWins(existing.updatedAt, existing.deviceId, _ts(row), _dev(row))) {
       return false;
@@ -207,40 +219,43 @@ SyncTableAdapter _customCategories(AppDatabase db) {
     );
     existing == null
         ? await db.into(db.customCategories).insert(companion)
-        : await (db.update(db.customCategories)
-              ..where((t) => t.uuid.equals(uuid)))
-            .write(companion);
+        : await (db.update(
+            db.customCategories,
+          )..where((t) => t.uuid.equals(uuid))).write(companion);
     return true;
   }
 
   return SyncTableAdapter(
-      name: 'custom_categories',
-      changesSince: changesSince,
-      applyLww: applyLww);
+    name: 'custom_categories',
+    changesSince: changesSince,
+    applyLww: applyLww,
+  );
 }
 
 // ── app_meta ────────────────────────────────────────────────────
 
 SyncTableAdapter _appMeta(AppDatabase db) {
   Future<List<Json>> changesSince(int since) async {
-    final rows = await (db.select(db.appMeta)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1)))
-        .get();
+    final rows = await (db.select(
+      db.appMeta,
+    )..where((t) => t.updatedAt.isBiggerOrEqualValue(since + 1))).get();
     return rows.map((r) => r.toJson()).toList();
   }
 
   Future<bool> applyLww(Json row) async {
-    final uuid = row['uuid'] as String;
-    final existing = await (db.select(db.appMeta)
-          ..where((t) => t.uuid.equals(uuid)))
-        .getSingleOrNull();
+    final metaKey = row['metaKey'] as String;
+    // app_meta 的业务主键是 metaKey；不同设备上同一键的 uuid 可能不同，
+    // 必须按 metaKey 查找，否则插入会撞主键导致整场同步失败。
+    final existing = await (db.select(
+      db.appMeta,
+    )..where((t) => t.metaKey.equals(metaKey))).getSingleOrNull();
     if (existing != null &&
         !lwwWins(existing.updatedAt, existing.deviceId, _ts(row), _dev(row))) {
       return false;
     }
     final companion = AppMetaCompanion.insert(
-      uuid: Value(uuid),
-      metaKey: row['metaKey'] as String,
+      uuid: Value(row['uuid'] as String),
+      metaKey: metaKey,
       metaValue: row['metaValue'] as String,
       updatedAt: Value(_ts(row)),
       deviceId: Value(_dev(row)),
@@ -248,11 +263,15 @@ SyncTableAdapter _appMeta(AppDatabase db) {
     );
     existing == null
         ? await db.into(db.appMeta).insert(companion)
-        : await (db.update(db.appMeta)..where((t) => t.uuid.equals(uuid)))
-            .write(companion);
+        : await (db.update(
+            db.appMeta,
+          )..where((t) => t.metaKey.equals(metaKey))).write(companion);
     return true;
   }
 
   return SyncTableAdapter(
-      name: 'app_meta', changesSince: changesSince, applyLww: applyLww);
+    name: 'app_meta',
+    changesSince: changesSince,
+    applyLww: applyLww,
+  );
 }

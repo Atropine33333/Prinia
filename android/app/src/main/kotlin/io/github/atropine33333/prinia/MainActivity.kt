@@ -10,6 +10,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -19,6 +23,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -49,6 +54,13 @@ class MainActivity : FlutterActivity() {
     private var serverSocket: BluetoothServerSocket? = null
     @Volatile private var serverRunning = false
 
+    /**
+     * 蓝牙写入不能占用平台主线程：大帧在主线程阻塞时，EventChannel 的
+     * 收包回调也无法投递，双方同时发大包就会互相卡死。
+     * 单线程执行器同时保证同一 socket 的写入顺序。
+     */
+    private val sendExecutor = Executors.newSingleThreadExecutor()
+
     @SuppressLint("MissingPermission")
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -70,6 +82,18 @@ class MainActivity : FlutterActivity() {
                     "isScreenOn" -> {
                         val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
                         result.success(pm.isInteractive)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // 清脆的「玻璃弹珠落地」触感（番茄钟/护眼提醒到点）
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prinia/haptics")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "glassDrop" -> {
+                        playGlassDrop()
+                        result.success(null)
                     }
                     else -> result.notImplemented()
                 }
@@ -123,8 +147,21 @@ class MainActivity : FlutterActivity() {
                             if (sock == null) {
                                 result.error("closed", "connection $id closed", null)
                             } else {
-                                sock.outputStream.write(bytes)
-                                result.success(null)
+                                try {
+                                    sendExecutor.execute {
+                                        try {
+                                            sock.outputStream.write(bytes)
+                                            sock.outputStream.flush()
+                                            mainHandler.post { result.success(null) }
+                                        } catch (e: IOException) {
+                                            mainHandler.post {
+                                                result.error("io", e.message, null)
+                                            }
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    result.error("io", e.message, null)
+                                }
                             }
                         }
                         "closeConn" -> {
@@ -191,9 +228,50 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onDestroy() {
+        sendExecutor.shutdown()
+        super.onDestroy()
+    }
+
     private fun emit(map: Map<String, Any?>) {
         mainHandler.post {
             try { eventSink?.success(map) } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * 玻璃弹珠落地：只弹一次。
+     *
+     * 清脆感来自「极短 + 满振幅 + 立刻停止」：15ms 的单次脉冲没有足够
+     * 时间把振动电机的能量拖成一声闷嗡，摸起来就是桌面上一声干脆的
+     * 「哒」。不要使用连续波形或多段回弹，否则会变成长震/连震。
+     */
+    private fun playGlassDrop() {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+                ?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
+        } ?: return
+        if (!vibrator.hasVibrator()) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = VibrationEffect.createOneShot(15, 255)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(
+                    effect,
+                    VibrationAttributes.createForUsage(
+                        VibrationAttributes.USAGE_NOTIFICATION,
+                    ),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(effect)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(15)
         }
     }
 
@@ -245,7 +323,7 @@ class MainActivity : FlutterActivity() {
         val id = connId.incrementAndGet()
         connections[id] = sock
         val name = try { sock.remoteDevice.name } catch (_: SecurityException) { null }
-        Log.i(TAG, "connection opened id=\$id incoming=\$incoming name=\$name")
+        Log.i(TAG, "connection opened id=$id incoming=$incoming name=$name")
         emit(mapOf(
             "event" to "opened",
             "id" to id,
@@ -254,7 +332,7 @@ class MainActivity : FlutterActivity() {
             "incoming" to incoming,
         ))
         Thread {
-            val buf = ByteArray(4096)
+            val buf = ByteArray(8192)
             try {
                 while (true) {
                     val n = sock.inputStream.read(buf)
@@ -267,7 +345,7 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (_: IOException) {}
             connections.remove(id)
-            Log.i(TAG, "connection closed id=\$id")
+            Log.i(TAG, "connection closed id=$id")
             emit(mapOf("event" to "closed", "id" to id))
         }.start()
         return id

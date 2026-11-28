@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/platform/haptics.dart';
 import '../../core/platform/screen_state.dart';
 
 /// 番茄钟阶段：专注 <-> 休息 循环。
@@ -33,13 +34,13 @@ class PomodoroState {
   });
 
   bool get isActive =>
-      phase == PomodoroPhase.focusing ||
-      phase == PomodoroPhase.resting;
+      phase == PomodoroPhase.focusing || phase == PomodoroPhase.resting;
 
   bool get isFocusLike =>
       phase == PomodoroPhase.focusing || phase == PomodoroPhase.focusPaused;
 
-  bool get isRunning => phase == PomodoroPhase.focusing || phase == PomodoroPhase.resting;
+  bool get isRunning =>
+      phase == PomodoroPhase.focusing || phase == PomodoroPhase.resting;
 
   String get mmss {
     final m = remainingSeconds ~/ 60;
@@ -50,8 +51,7 @@ class PomodoroState {
   /// 已流逝比例 0~1。
   double get elapsedFraction =>
       1 -
-      remainingSeconds /
-          max((isFocusLike ? workMinutes : restMinutes) * 60, 1);
+      remainingSeconds / max((isFocusLike ? workMinutes : restMinutes) * 60, 1);
 
   PomodoroState copyWith({
     PomodoroPhase? phase,
@@ -116,10 +116,7 @@ class PomodoroController extends Notifier<PomodoroState>
   static int stepUp(int m) => m < 5 ? 5 : m + 5;
 
   AppLifecycleListener _makeLifecycleListener() {
-    return AppLifecycleListener(
-      onHide: _onAppHide,
-      onResume: _onAppResume,
-    );
+    return AppLifecycleListener(onHide: _onAppHide, onResume: _onAppResume);
   }
 
   void _teardown() {
@@ -167,10 +164,7 @@ class PomodoroController extends Notifier<PomodoroState>
     final now = DateTime.now();
     _startedAt = now;
     _phaseEndAt = now.add(Duration(seconds: minutes * 60));
-    state = state.copyWith(
-      phase: phase,
-      remainingSeconds: minutes * 60,
-    );
+    state = state.copyWith(phase: phase, remainingSeconds: minutes * 60);
     _startTicker();
   }
 
@@ -191,8 +185,9 @@ class PomodoroController extends Notifier<PomodoroState>
 
   /// 从暂停恢复：以当前剩余时间重新计算墙钟结束点。
   void _resumePhase() {
-    _phaseEndAt =
-        DateTime.now().add(Duration(seconds: max(state.remainingSeconds, 1)));
+    _phaseEndAt = DateTime.now().add(
+      Duration(seconds: max(state.remainingSeconds, 1)),
+    );
     state = state.copyWith(
       phase: state.phase == PomodoroPhase.focusPaused
           ? PomodoroPhase.focusing
@@ -256,9 +251,7 @@ class PomodoroController extends Notifier<PomodoroState>
 
     // 休息剩 1 分钟提醒（后台被冻结可能跨过 60s，用区间判断）
     if (state.phase == PomodoroPhase.resting && prev > 60 && fromClock <= 60) {
-      NotificationService.showPomodoro(
-        '还有一分钟休息就结束了哦——',
-      );
+      NotificationService.showPomodoro('还有一分钟休息就结束了哦——');
     }
 
     if (fromClock > 0) {
@@ -304,8 +297,10 @@ class PomodoroController extends Notifier<PomodoroState>
         if (_inForeground) return; // 已回到前台，无需暂停
         if (state.phase != PomodoroPhase.focusing) return;
         _pausePhase();
-        NotificationService.showPomodoro('快回来——(╬▔皿▔)╯',
-            payload: 'pomodoro_back');
+        NotificationService.showPomodoro(
+          '快回来——(╬▔皿▔)╯',
+          payload: 'pomodoro_back',
+        );
       }());
     } else if (state.phase == PomodoroPhase.resting) {
       // 休息时溜号：继续计时，预约剩 1 分钟的通知
@@ -367,18 +362,11 @@ class PomodoroController extends Notifier<PomodoroState>
   }
 
   void _celebrate() {
-    unawaited(() async {
-      for (var i = 0; i < 3; i++) {
-        await HapticFeedback.vibrate();
-        await Future<void>.delayed(const Duration(milliseconds: 180));
-      }
-    }());
+    unawaited(Haptics.glassDrop());
     SystemSound.play(SystemSoundType.alert);
   }
 }
 
-
-final pomodoroProvider =
-    NotifierProvider<PomodoroController, PomodoroState>(
+final pomodoroProvider = NotifierProvider<PomodoroController, PomodoroState>(
   PomodoroController.new,
 );

@@ -29,15 +29,20 @@ class NotificationService {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
     );
-    await _plugin.initialize(settings,
-        onDidReceiveNotificationResponse: _onTap.handle);
+    await _plugin.initialize(
+      settings,
+      onDidReceiveNotificationResponse: _onTap.handle,
+    );
     _initialized = true;
   }
 
   /// 请求 Android 13+ 通知权限。
   static Future<bool> requestPermission() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    await init();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     return await android?.requestNotificationsPermission() ?? false;
   }
 
@@ -101,7 +106,9 @@ class NotificationService {
   }) async {
     await init();
     final id =
-        _courseReminderBase + (courseKey.hashCode.abs() % 1000000) * 16 + reminderIndex;
+        _courseReminderBase +
+        (courseKey.hashCode.abs() % 1000000) * 16 +
+        reminderIndex;
     await _plugin.zonedSchedule(
       id,
       '课程提醒',
@@ -122,7 +129,8 @@ class NotificationService {
   }
 
   static Future<void> cancelCourseReminders(String courseKey, int count) async {
-    final base = _courseReminderBase + (courseKey.hashCode.abs() % 1000000) * 16;
+    final base =
+        _courseReminderBase + (courseKey.hashCode.abs() % 1000000) * 16;
     for (var i = 0; i < count; i++) {
       await _plugin.cancel(base + i);
     }
@@ -130,7 +138,8 @@ class NotificationService {
 
   /// 按课程数据重新调度全部课程提醒（恢复备份 / 数据迁移后调用）。
   static Future<void> rescheduleCourseReminders(
-      List<({String uuid, String name, String remindersJson})> courses) async {
+    List<({String uuid, String name, String remindersJson})> courses,
+  ) async {
     for (final c in courses) {
       final reminders = parseReminders(c.remindersJson);
       for (var i = 0; i < reminders.length; i++) {
@@ -148,6 +157,7 @@ class NotificationService {
 
   static const _pomodoroNowId = 50;
   static const _pomodoroScheduledId = 51;
+  static const _eyeCareScheduledId = 60;
 
   /// 番茄钟即时通知（溜号召回 / 休息将结束）。
   static Future<void> showPomodoro(String body, {String? payload}) async {
@@ -197,10 +207,46 @@ class NotificationService {
     await _plugin.cancel(_pomodoroScheduledId);
   }
 
-  /// 当前已调度的通知数量（用于推断饭点提醒开关状态）。
-  static Future<int> pendingCount() async {
+  // ── 护眼提醒（20-20-20）──────────────────────────────────────
+
+  /// 应用退到后台时预约下一次远眺提醒（一次性）。
+  static Future<void> scheduleEyeCareIn(Duration delay) async {
     await init();
-    return _plugin.pendingNotificationRequests().then((l) => l.length);
+    // 已有预约先取消，避免同一时间叠两条
+    await _plugin.cancel(_eyeCareScheduledId);
+    await _plugin.zonedSchedule(
+      _eyeCareScheduledId,
+      '该远眺啦',
+      '看向 6 米（20 英尺）外 20 秒，让眼睛歇一歇',
+      tz.TZDateTime.now(tz.UTC).add(delay),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'eye_care',
+          '护眼提醒',
+          channelDescription: '20-20-20 护眼远眺提醒',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: 'eye_care',
+    );
+  }
+
+  static Future<void> cancelScheduledEyeCare() async {
+    await _plugin.cancel(_eyeCareScheduledId);
+  }
+
+  /// 饭点提醒是否已调度（只认两个固定 id，避免被护眼/番茄钟的
+  /// 预约通知误判为已开启）。
+  static Future<bool> hasMealReminder() async {
+    await init();
+    final pending = await _plugin.pendingNotificationRequests();
+    final ids = pending
+        .map((e) => e.id)
+        .where((id) => id == _mealNoonId || id == _mealEveningId)
+        .toSet();
+    return ids.length >= 2;
   }
 
   // ── 工具 ───────────────────────────────────────────────────
@@ -210,8 +256,7 @@ class NotificationService {
     final offset = DateTime.now().timeZoneOffset;
     final utcHour = hour - offset.inHours;
     final base = onDate ?? DateTime.now();
-    var t = tz.TZDateTime.utc(
-        base.year, base.month, base.day, utcHour, minute);
+    var t = tz.TZDateTime.utc(base.year, base.month, base.day, utcHour, minute);
     if (onDate == null && t.isBefore(tz.TZDateTime.now(tz.UTC))) {
       t = t.add(const Duration(days: 1));
     }

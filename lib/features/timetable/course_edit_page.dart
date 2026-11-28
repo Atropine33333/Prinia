@@ -63,11 +63,17 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
     _endWeek = e?.endWeek ?? 16;
     _weekParity = e?.weekParity ?? 0;
     _startMinutes =
-        e?.startMinutes ?? widget.initialStartMinutes ?? widget.initialHour * 60;
+        e?.startMinutes ??
+        widget.initialStartMinutes ??
+        widget.initialHour * 60;
     _durationMinutes =
         e?.durationMinutes ?? widget.initialDurationMinutes ?? 45;
-    _colorHex = e?.colorHex ??
-        coursePalette[(e == null ? widget.initialWeekday : e.uuid.hashCode.abs()) % coursePalette.length];
+    _colorHex =
+        e?.colorHex ??
+        coursePalette[(e == null
+                ? widget.initialWeekday
+                : e.uuid.hashCode.abs()) %
+            coursePalette.length];
     _reminders = e == null ? [] : parseReminders(e.remindersJson);
   }
 
@@ -88,212 +94,224 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
       ),
       body: ResponsiveFormBox(
         child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          TextField(
-            controller: _nameCtrl,
-            maxLength: 20,
-            style: TextStyle(color: colors.text, fontSize: 17),
-            decoration: const InputDecoration(
-              hintText: '课程名称',
-              counterText: '',
+          padding: const EdgeInsets.all(20),
+          children: [
+            TextField(
+              controller: _nameCtrl,
+              maxLength: 20,
+              style: TextStyle(color: colors.text, fontSize: 17),
+              decoration: const InputDecoration(
+                hintText: '课程名称',
+                counterText: '',
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _teacherCtrl,
-                  style: TextStyle(color: colors.text),
-                  decoration: const InputDecoration(hintText: '教师（可选）'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _roomCtrl,
-                  style: TextStyle(color: colors.text),
-                  decoration: const InputDecoration(hintText: '教室（可选）'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          // 星期
-          _SectionLabel('星期'),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (var d = 1; d <= 7; d++)
-                FilterChip(
-                  label: Text('周${'一二三四五六日'[d - 1]}'),
-                  selected: _weekdays.contains(d),
-                  onSelected: (on) {
-                    setState(() {
-                      if (on) {
-                        _weekdays.add(d);
-                      } else if (_weekdays.length > 1) {
-                        _weekdays.remove(d);
-                      }
-                    });
-                  },
-                  selectedColor: colors.activeBg,
-                  labelStyle: TextStyle(color: colors.text),
-                  side: BorderSide(
-                      color: _weekdays.contains(d)
-                          ? colors.primary
-                          : colors.border),
-                  showCheckmark: false,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // 时间（15 分钟步进）
-          _SectionLabel(
-              '时间（${_fmt(_startMinutes)} – ${_fmt(_startMinutes + _durationMinutes)}'
-              '${_periodSuffix(periods)}）'),
-          Row(
-            children: [
-              _Stepper(
-                label: '开始',
-                value: 0,
-                min: 0,
-                max: 0,
-                onChanged: (_) {},
-                customText: _fmt(_startMinutes),
-                onDown: () => setState(() {
-                  if (_startMinutes >= 15) _startMinutes -= 15;
-                }),
-                onUp: () => setState(() {
-                  if (_startMinutes + _durationMinutes <= 24 * 60 - 15) {
-                    _startMinutes += 15;
-                  }
-                }),
-              ),
-              const SizedBox(width: 16),
-              _Stepper(
-                label: '时长',
-                value: 0,
-                min: 0,
-                max: 0,
-                onChanged: (_) {},
-                customText: _durText(_durationMinutes),
-                onDown: () => setState(() {
-                  if (_durationMinutes > 15) _durationMinutes -= 15;
-                }),
-                onUp: () => setState(() {
-                  if (_startMinutes + _durationMinutes <= 24 * 60 - 15) {
-                    _durationMinutes += 15;
-                  }
-                }),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // 周次
-          _SectionLabel('周次（第 $_startWeek ~ $_endWeek 周）'),
-          Row(
-            children: [
-              _Stepper(
-                label: '起',
-                value: _startWeek,
-                min: 1,
-                max: _endWeek,
-                onChanged: (v) => setState(() => _startWeek = v),
-              ),
-              const SizedBox(width: 16),
-              _Stepper(
-                label: '止',
-                value: _endWeek,
-                min: _startWeek,
-                max: 30,
-                onChanged: (v) => setState(() => _endWeek = v),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // 单双周
-          _SectionLabel('单双周'),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('每周')),
-              ButtonSegment(value: 1, label: Text('单周')),
-              ButtonSegment(value: 2, label: Text('双周')),
-            ],
-            selected: {_weekParity},
-            onSelectionChanged: (s) => setState(() => _weekParity = s.first),
-            showSelectedIcon: false,
-          ),
-          const SizedBox(height: 16),
-          // 颜色
-          _SectionLabel('卡片颜色'),
-          Wrap(
-            spacing: 10,
-            children: [
-              for (final hex in coursePalette)
-                GestureDetector(
-                  onTap: () => setState(() => _colorHex = hex),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: Color(int.parse(hex.substring(1), radix: 16) |
-                          0xFF000000),
-                      shape: BoxShape.circle,
-                      border: _colorHex == hex
-                          ? Border.all(
-                              color: colors.text, width: 2.5)
-                          : Border.all(color: colors.border),
-                    ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _teacherCtrl,
+                    style: TextStyle(color: colors.text),
+                    decoration: const InputDecoration(hintText: '教师（可选）'),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          // 提醒
-          Row(
-            children: [
-              _SectionLabel('自定义提醒'),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: _addReminder,
-                icon: Icon(Icons.add, size: 18, color: colors.primary),
-                label: Text('添加提醒',
-                    style: TextStyle(color: colors.primary, fontSize: 13)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _roomCtrl,
+                    style: TextStyle(color: colors.text),
+                    decoration: const InputDecoration(hintText: '教室（可选）'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // 星期
+            _SectionLabel('星期'),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  FilterChip(
+                    label: Text('周${'一二三四五六日'[d - 1]}'),
+                    selected: _weekdays.contains(d),
+                    onSelected: (on) {
+                      setState(() {
+                        if (on) {
+                          _weekdays.add(d);
+                        } else if (_weekdays.length > 1) {
+                          _weekdays.remove(d);
+                        }
+                      });
+                    },
+                    selectedColor: colors.activeBg,
+                    labelStyle: TextStyle(color: colors.text),
+                    side: BorderSide(
+                      color: _weekdays.contains(d)
+                          ? colors.primary
+                          : colors.border,
+                    ),
+                    showCheckmark: false,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // 时间（15 分钟步进）
+            _SectionLabel(
+              '时间（${_fmt(_startMinutes)} – ${_fmt(_startMinutes + _durationMinutes)}'
+              '${_periodSuffix(periods)}）',
+            ),
+            // 窄屏/大字号下两个步进框会挤不下：换行而不是被右侧裁掉
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _Stepper(
+                  label: '开始',
+                  value: 0,
+                  min: 0,
+                  max: 0,
+                  onChanged: (_) {},
+                  customText: _fmt(_startMinutes),
+                  onDown: () => setState(() {
+                    if (_startMinutes >= 15) _startMinutes -= 15;
+                  }),
+                  onUp: () => setState(() {
+                    if (_startMinutes + _durationMinutes <= 24 * 60 - 15) {
+                      _startMinutes += 15;
+                    }
+                  }),
+                ),
+                _Stepper(
+                  label: '时长',
+                  value: 0,
+                  min: 0,
+                  max: 0,
+                  onChanged: (_) {},
+                  customText: _durText(_durationMinutes),
+                  onDown: () => setState(() {
+                    if (_durationMinutes > 15) _durationMinutes -= 15;
+                  }),
+                  onUp: () => setState(() {
+                    if (_startMinutes + _durationMinutes <= 24 * 60 - 15) {
+                      _durationMinutes += 15;
+                    }
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // 周次
+            _SectionLabel('周次（第 $_startWeek ~ $_endWeek 周）'),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _Stepper(
+                  label: '起',
+                  value: _startWeek,
+                  min: 1,
+                  max: _endWeek,
+                  onChanged: (v) => setState(() => _startWeek = v),
+                ),
+                _Stepper(
+                  label: '止',
+                  value: _endWeek,
+                  min: _startWeek,
+                  max: 30,
+                  onChanged: (v) => setState(() => _endWeek = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // 单双周
+            _SectionLabel('单双周'),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text('每周')),
+                ButtonSegment(value: 1, label: Text('单周')),
+                ButtonSegment(value: 2, label: Text('双周')),
+              ],
+              selected: {_weekParity},
+              onSelectionChanged: (s) => setState(() => _weekParity = s.first),
+              showSelectedIcon: false,
+            ),
+            const SizedBox(height: 16),
+            // 颜色
+            _SectionLabel('卡片颜色'),
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final hex in coursePalette)
+                  GestureDetector(
+                    onTap: () => setState(() => _colorHex = hex),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Color(
+                          int.parse(hex.substring(1), radix: 16) | 0xFF000000,
+                        ),
+                        shape: BoxShape.circle,
+                        border: _colorHex == hex
+                            ? Border.all(color: colors.text, width: 2.5)
+                            : Border.all(color: colors.border),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // 提醒
+            Row(
+              children: [
+                Expanded(child: _SectionLabel('自定义提醒')),
+                TextButton.icon(
+                  onPressed: _addReminder,
+                  icon: Icon(Icons.add, size: 18, color: colors.primary),
+                  label: Text(
+                    '添加提醒',
+                    style: TextStyle(color: colors.primary, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            for (var i = 0; i < _reminders.length; i++)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: Icon(Icons.alarm, size: 18, color: colors.primary),
+                title: Text(
+                  _reminders[i].text,
+                  style: TextStyle(fontSize: 14, color: colors.text),
+                ),
+                subtitle: Text(
+                  '${DateFormat('yyyy-MM-dd').format(_reminders[i].date)} 8:00 提醒',
+                  style: TextStyle(fontSize: 12, color: colors.textMuted),
+                ),
+                trailing: IconButton(
+                  icon: Icon(Icons.close, size: 18, color: colors.textMuted),
+                  onPressed: () => setState(() => _reminders.removeAt(i)),
+                ),
               ),
-            ],
-          ),
-          for (var i = 0; i < _reminders.length; i++)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: Icon(Icons.alarm, size: 18, color: colors.primary),
-              title: Text(_reminders[i].text,
-                  style: TextStyle(fontSize: 14, color: colors.text)),
-              subtitle: Text(
-                '${DateFormat('yyyy-MM-dd').format(_reminders[i].date)} 8:00 提醒',
+            if (_reminders.isEmpty)
+              Text(
+                '如「第 5 周前交作业」，将在截止日当天 8:00 通知你',
                 style: TextStyle(fontSize: 12, color: colors.textMuted),
               ),
-              trailing: IconButton(
-                icon: Icon(Icons.close,
-                    size: 18, color: colors.textMuted),
-                onPressed: () => setState(() => _reminders.removeAt(i)),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(
+                _isEdit ? '保存修改' : '保存',
+                style: const TextStyle(fontSize: 16),
               ),
             ),
-          if (_reminders.isEmpty)
-            Text('如「第 5 周前交作业」，将在截止日当天 8:00 通知你',
-                style: TextStyle(fontSize: 12, color: colors.textMuted)),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _save,
-            style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14)),
-            child: Text(_isEdit ? '保存修改' : '保存',
-                style: const TextStyle(fontSize: 16)),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -322,8 +340,7 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('取消',
-                  style: TextStyle(color: colors.textMuted)),
+              child: Text('取消', style: TextStyle(color: colors.textMuted)),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
@@ -340,26 +357,27 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
   /// 与当前作息吻合时附带节次提示，如「 · 第3-4节」。
   String _periodSuffix(List<CoursePeriod> periods) {
     final covered = coveredPeriods(
-        periods, _startMinutes, _startMinutes + _durationMinutes);
+      periods,
+      _startMinutes,
+      _startMinutes + _durationMinutes,
+    );
     return covered == null ? '' : ' · ${formatPeriodSpan(covered)}';
   }
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('课程名称不能为空')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('课程名称不能为空')));
       return;
     }
     final db = ref.read(databaseProvider);
     final companion = CoursesCompanion.insert(
       name: name,
-      teacher: Value(_teacherCtrl.text.trim().isEmpty
-          ? null
-          : _teacherCtrl.text.trim()),
-      room: Value(
-          _roomCtrl.text.trim().isEmpty ? null : _roomCtrl.text.trim()),
+      teacher: Value(
+        _teacherCtrl.text.trim().isEmpty ? null : _teacherCtrl.text.trim(),
+      ),
+      room: Value(_roomCtrl.text.trim().isEmpty ? null : _roomCtrl.text.trim()),
       weekday: _weekdays.first,
       startWeek: _startWeek,
       endWeek: _endWeek,
@@ -373,7 +391,9 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
     if (_isEdit) {
       final uuid = widget.existing!.uuid;
       await NotificationService.cancelCourseReminders(
-          uuid, parseReminders(widget.existing!.remindersJson).length);
+        uuid,
+        parseReminders(widget.existing!.remindersJson).length,
+      );
       await db.coursesDao.updateCourse(uuid, companion);
       for (var i = 0; i < _reminders.length; i++) {
         await NotificationService.scheduleCourseReminder(
@@ -427,8 +447,9 @@ class _CourseEditPageState extends ConsumerState<CourseEditPage> {
         .coursesDao
         .softDelete(widget.existing!.uuid);
     await NotificationService.cancelCourseReminders(
-        widget.existing!.uuid,
-        parseReminders(widget.existing!.remindersJson).length + 8);
+      widget.existing!.uuid,
+      parseReminders(widget.existing!.remindersJson).length + 8,
+    );
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -455,11 +476,14 @@ class _SectionLabel extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: colors.textMuted)),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: colors.textMuted,
+        ),
+      ),
     );
   }
 }
@@ -498,22 +522,26 @@ class _Stepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label,
-              style: TextStyle(fontSize: 12, color: colors.textMuted)),
+          Text(label, style: TextStyle(fontSize: 12, color: colors.textMuted)),
           IconButton(
             visualDensity: VisualDensity.compact,
-            onPressed: onDown ?? (value > min ? () => onChanged(value - 1) : null),
+            onPressed:
+                onDown ?? (value > min ? () => onChanged(value - 1) : null),
             icon: const Icon(Icons.remove, size: 18),
             color: colors.text,
           ),
-          Text(customText ?? '$value',
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: colors.text)),
+          Text(
+            customText ?? '$value',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: colors.text,
+            ),
+          ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            onPressed: onUp ?? (value < max ? () => onChanged(value + 1) : null),
+            onPressed:
+                onUp ?? (value < max ? () => onChanged(value + 1) : null),
             icon: const Icon(Icons.add, size: 18),
             color: colors.text,
           ),

@@ -113,9 +113,7 @@ class _BarPainter extends CustomPainter {
     for (var d = 1; d <= days; d++) {
       final v = data[d] ?? 0;
       final capped = v > _axisMax;
-      final h = v <= 0
-          ? 2.0
-          : math.min(v / _axisMax, 1.0) * (chartH - 4);
+      final h = v <= 0 ? 2.0 : math.min(v / _axisMax, 1.0) * (chartH - 4);
       final x = axisW + slotW * (d - 1) + (slotW - barW) / 2;
       final y = topPad + chartH - h;
       final rect = RRect.fromRectAndCorners(
@@ -155,8 +153,10 @@ class _BarPainter extends CustomPainter {
         style: TextStyle(fontSize: 9, color: labelColor),
       );
       tp.layout();
-      tp.paint(canvas,
-          Offset(axisW + slotW * (d - 0.5) - tp.width / 2, topPad + chartH + 4));
+      tp.paint(
+        canvas,
+        Offset(axisW + slotW * (d - 0.5) - tp.width / 2, topPad + chartH + 4),
+      );
     }
   }
 
@@ -173,6 +173,9 @@ class CategoryPieChart extends StatelessWidget {
   final String? highlighted;
   final ValueChanged<String>? onTapSlice;
 
+  /// 未选中分类时圆心下方的说明，如「总支出」「总收入」。
+  final String totalLabel;
+
   static const _size = 160.0;
   static const _stroke = 22.0;
 
@@ -181,6 +184,7 @@ class CategoryPieChart extends StatelessWidget {
     required this.totals,
     this.highlighted,
     this.onTapSlice,
+    this.totalLabel = '总支出',
   });
 
   @override
@@ -200,15 +204,16 @@ class CategoryPieChart extends StatelessWidget {
       width: _size,
       height: _size,
       child: GestureDetector(
-        onTapUp:
-            onTapSlice == null ? null : (d) => _handleTap(d.localPosition),
+        onTapUp: onTapSlice == null ? null : (d) => _handleTap(d.localPosition),
         child: CustomPaint(
           painter: _PiePainter(
             totals: totals,
             palette: palette,
             trackColor: colors.hoverBg,
             borderColor: colors.surface,
-            highlighted: highlighted,
+            // 只把真实存在的分类传给画笔；切换支出/收入后若旧选中项
+            // 不在新列表里，不能把全部扇区都压暗。
+            highlighted: selected?.$1,
           ),
           child: Center(
             child: Column(
@@ -223,7 +228,7 @@ class CategoryPieChart extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  selected == null ? '总支出' : selected.$1,
+                  selected == null ? totalLabel : selected.$1,
                   style: TextStyle(fontSize: 11, color: colors.textMuted),
                 ),
               ],
@@ -256,8 +261,7 @@ class CategoryPieChart extends StatelessWidget {
     }
   }
 
-  String _amountText(double v) =>
-      '¥${v.toStringAsFixed(v % 1 == 0 ? 0 : 2)}';
+  String _amountText(double v) => '¥${v.toStringAsFixed(v % 1 == 0 ? 0 : 2)}';
 
   String _totalText() =>
       _amountText(totals.fold<double>(0, (s, e) => s + e.$2));
@@ -323,11 +327,11 @@ class _PiePainter extends CustomPainter {
 
 /// 类别在饼图中的固定色序（低饱和，取自主题派生）。
 List<Color> piePalette(AppColors c) => [
-      c.primary,
-      c.highlight,
-      c.primaryHover,
-      c.activeBg,
-      c.borderStrong,
-      c.error.withValues(alpha: 0.75),
-      c.textMuted.withValues(alpha: 0.6),
-    ];
+  c.primary,
+  c.highlight,
+  c.primaryHover,
+  c.activeBg,
+  c.borderStrong,
+  c.error.withValues(alpha: 0.75),
+  c.textMuted.withValues(alpha: 0.6),
+];

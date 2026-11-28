@@ -57,21 +57,29 @@ void main() {
 
   test('全量首同步：A 的账目流向 B，B 的账目流向 A', () async {
     DeviceIdentity.overrideForTest('dev-a');
-    await a.into(a.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('a-1'),
-          amount: 10,
-          type: 'expense',
-          category: '餐饮',
-          updatedAt: const Value(1000),
-        ));
+    await a
+        .into(a.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('a-1'),
+            amount: 10,
+            type: 'expense',
+            category: '餐饮',
+            updatedAt: const Value(1000),
+          ),
+        );
     DeviceIdentity.overrideForTest('dev-b');
-    await b.into(b.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('b-1'),
-          amount: 20,
-          type: 'income',
-          category: '其他',
-          updatedAt: const Value(2000),
-        ));
+    await b
+        .into(b.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('b-1'),
+            amount: 20,
+            type: 'income',
+            category: '其他',
+            updatedAt: const Value(2000),
+          ),
+        );
 
     final (ra, rb) = await runBoth();
 
@@ -88,30 +96,40 @@ void main() {
   test('增量二轮同步：只传新变更，双向修改收敛', () async {
     // 首轮：各自一条
     DeviceIdentity.overrideForTest('dev-a');
-    await a.into(a.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('a-1'),
-          amount: 10,
-          type: 'expense',
-          category: '餐饮',
-          updatedAt: const Value(1000),
-        ));
+    await a
+        .into(a.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('a-1'),
+            amount: 10,
+            type: 'expense',
+            category: '餐饮',
+            updatedAt: const Value(1000),
+          ),
+        );
     DeviceIdentity.overrideForTest('dev-b');
-    await b.into(b.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('b-1'),
-          amount: 20,
-          type: 'income',
-          category: '其他',
-          updatedAt: const Value(2000),
-        ));
+    await b
+        .into(b.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('b-1'),
+            amount: 20,
+            type: 'income',
+            category: '其他',
+            updatedAt: const Value(2000),
+          ),
+        );
     await runBoth();
 
     // 二轮前：A 改 b-1，B 改 a-1（交叉修改）
     DeviceIdentity.overrideForTest('dev-a');
-    await (a.update(a.accounts)..where((t) => t.uuid.equals('b-1')))
-        .write(AccountsCompanion(amount: const Value(25), updatedAt: const Value(3000)));
+    await (a.update(a.accounts)..where((t) => t.uuid.equals('b-1'))).write(
+      AccountsCompanion(amount: const Value(25), updatedAt: const Value(3000)),
+    );
     DeviceIdentity.overrideForTest('dev-b');
-    await (b.update(b.accounts)..where((t) => t.uuid.equals('a-1')))
-        .write(AccountsCompanion(amount: const Value(15), updatedAt: const Value(3500)));
+    await (b.update(b.accounts)..where((t) => t.uuid.equals('a-1'))).write(
+      AccountsCompanion(amount: const Value(15), updatedAt: const Value(3500)),
+    );
 
     final (ra, rb) = await runBoth();
 
@@ -119,12 +137,12 @@ void main() {
     expect(rb.applied, 1);
 
     // 双端收敛一致
-    final rowsA = await (a.select(a.accounts)
-          ..where((t) => t.uuid.isIn(['a-1', 'b-1'])))
-        .get();
-    final rowsB = await (b.select(b.accounts)
-          ..where((t) => t.uuid.isIn(['a-1', 'b-1'])))
-        .get();
+    final rowsA = await (a.select(
+      a.accounts,
+    )..where((t) => t.uuid.isIn(['a-1', 'b-1']))).get();
+    final rowsB = await (b.select(
+      b.accounts,
+    )..where((t) => t.uuid.isIn(['a-1', 'b-1']))).get();
     final mapA = {for (final r in rowsA) r.uuid: r.amount};
     final mapB = {for (final r in rowsB) r.uuid: r.amount};
     expect(mapA, mapB);
@@ -134,40 +152,49 @@ void main() {
 
   test('删除同步为墓碑', () async {
     DeviceIdentity.overrideForTest('dev-a');
-    await a.into(a.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('a-1'),
-          amount: 10,
-          type: 'expense',
-          category: '餐饮',
-          updatedAt: const Value(1000),
-        ));
+    await a
+        .into(a.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('a-1'),
+            amount: 10,
+            type: 'expense',
+            category: '餐饮',
+            updatedAt: const Value(1000),
+          ),
+        );
     await runBoth();
 
     // A 删除
     DeviceIdentity.overrideForTest('dev-a');
-    await (a.update(a.accounts)..where((t) => t.uuid.equals('a-1')))
-        .write(AccountsCompanion(
-      isDeleted: const Value(true),
-      updatedAt: const Value(5000),
-    ));
+    await (a.update(a.accounts)..where((t) => t.uuid.equals('a-1'))).write(
+      AccountsCompanion(
+        isDeleted: const Value(true),
+        updatedAt: const Value(5000),
+      ),
+    );
 
     await runBoth();
 
-    final row = await (b.select(b.accounts)
-          ..where((t) => t.uuid.equals('a-1')))
-        .getSingle();
+    final row = await (b.select(
+      b.accounts,
+    )..where((t) => t.uuid.equals('a-1'))).getSingle();
     expect(row.isDeleted, true);
   });
 
   test('对端游标更新：二轮不重传旧数据', () async {
     DeviceIdentity.overrideForTest('dev-a');
-    await a.into(a.accounts).insert(AccountsCompanion.insert(
-          uuid: const Value('a-1'),
-          amount: 10,
-          type: 'expense',
-          category: '餐饮',
-          updatedAt: const Value(1000),
-        ));
+    await a
+        .into(a.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('a-1'),
+            amount: 10,
+            type: 'expense',
+            category: '餐饮',
+            updatedAt: const Value(1000),
+          ),
+        );
     final (ra, _) = await runBoth();
     expect(ra.sent, 1);
 
@@ -177,18 +204,81 @@ void main() {
     expect(ra2.applied, 0);
   });
 
+  test('大量数据跨多帧同步：260 条账目全部到达', () async {
+    DeviceIdentity.overrideForTest('dev-a');
+    // 故意超过单帧 50 条的上限，验证分帧收发与串行落库。
+    for (var i = 0; i < 260; i++) {
+      await a
+          .into(a.accounts)
+          .insert(
+            AccountsCompanion.insert(
+              uuid: Value('bulk-$i'),
+              amount: i.toDouble(),
+              type: 'expense',
+              category: '餐饮',
+              updatedAt: Value(1000 + i),
+            ),
+          );
+    }
+
+    final (_, rb) = await runBoth();
+
+    expect(rb.applied, 260);
+    expect(await (b.select(b.accounts)).get(), hasLength(260));
+  });
+
+  test('跨表增量不会被游标推进误跳过（自定义标签也能同步）', () async {
+    DeviceIdentity.overrideForTest('dev-a');
+    // 账目时间戳很新，标签时间戳较旧；若发送时用账目推进后的游标查标签，
+    // 标签会被跳过——这是之前“两台设备标签不同步”的根因。
+    await a
+        .into(a.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            uuid: const Value('a-new'),
+            amount: 12,
+            type: 'expense',
+            category: '餐饮',
+            updatedAt: const Value(9000),
+          ),
+        );
+    await a
+        .into(a.customCategories)
+        .insert(
+          CustomCategoriesCompanion.insert(
+            uuid: const Value('tag-1'),
+            name: '猫粮',
+            iconCode: const Value(-1),
+            type: 'expense',
+            updatedAt: const Value(1000),
+            deviceId: const Value('dev-a'),
+          ),
+        );
+
+    final (_, rb) = await runBoth();
+
+    expect(rb.applied, 2, reason: '账目和标签都应到达 B');
+    final tags = await (b.select(b.customCategories)).get();
+    expect(tags, hasLength(1));
+    expect(tags.single.name, '猫粮');
+  });
+
   test('课程表随会话同步', () async {
     DeviceIdentity.overrideForTest('dev-a');
-    await a.into(a.courses).insert(CoursesCompanion.insert(
-          uuid: const Value('c-1'),
-          name: '数据结构',
-          weekday: 3,
-          startWeek: 1,
-          endWeek: 16,
-          startMinutes: const Value(14 * 60),
-          durationMinutes: const Value(90),
-          updatedAt: const Value(1000),
-        ));
+    await a
+        .into(a.courses)
+        .insert(
+          CoursesCompanion.insert(
+            uuid: const Value('c-1'),
+            name: '数据结构',
+            weekday: 3,
+            startWeek: 1,
+            endWeek: 16,
+            startMinutes: const Value(14 * 60),
+            durationMinutes: const Value(90),
+            updatedAt: const Value(1000),
+          ),
+        );
 
     final (_, rb) = await runBoth();
     expect(rb.applied, 1);
